@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WOWPHYGITAL LAB | Пространство Экспертов</title>
+  <meta name="description" content="Экспериториум · открытая среда: лаборатории, ко-воркинги, консультации и медиа экспертов.">
+  <meta property="og:title" content="WOWPHYGITAL LAB | Пространство Экспертов">
+  <meta property="og:description" content="Экспериториум · открытая среда: лаборатории, ко-воркинги, консультации и медиа экспертов.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://lab.wowphygital.ru/">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #fafafa; font-family: system-ui, sans-serif; }
+    #app { border: 0; width: 100%; height: 100%; display: block; }
+    #fallback { display: none; padding: 24px; max-width: 640px; }
+  </style>
+</head>
+<body>
+  <!--
+    Обёртка WOWPHYGITAL для GitHub Pages.
+    Само приложение живёт в Google Apps Script (проект «WOWPHYGITAL»); здесь только рамка, которая его показывает.
+    Менять можно одну строку: EXEC_URL (адрес веб-приложения, оканчивается на /exec). Ключей и паролей в этом файле нет и быть не должно.
+  -->
+  <iframe id="app" title="WOWPHYGITAL LAB | Пространство Экспертов"
+          allow="clipboard-read; clipboard-write; microphone; fullscreen; storage-access"
+          allowfullscreen></iframe>
+  <div id="fallback">
+    <h2>WOWPHYGITAL LAB | Пространство Экспертов</h2>
+    <p>Страница не загрузилась. Обновите её или откройте платформу напрямую по ссылке ниже.</p>
+    <p><a id="direct" href="#">Открыть платформу</a></p>
+  </div>
+  <noscript><p style="padding:24px">Для работы платформы включите JavaScript.</p></noscript>
+  <script>
+  (function () {
+    'use strict';
+    // === НАСТРОЙКА: адрес веб-приложения Apps Script ===
+    var EXEC_URL = 'https://script.google.com/macros/s/AKfycbzTu8v4SPj4cYXjLkI5TRTZdHvOLZKn1FlRwGrmlhVflabXXQnm4Luooaji7BpQ37cCzg/exec';
+    var APP = 'lab';
+
+    // Параметры, которые приложение принимает (совпадает с PAGE_ALLOWED_PARAMS_ в Код.gs, кроме app)
+    var ALLOWED = ['u', 'role', 'lab', 'course', 'event', 'card', 'form', 'embed', 'etok', 'eem', 'ctok'];
+    var STORE_KEY = 'wow_host_session';
+    var RE_TOKEN = /^[A-Za-z0-9-]{20,64}$/;
+    var RE_CTOK = /^[A-Za-z0-9_-]{16,80}$/;
+    var RE_EMAIL = /^[^\s@<>"']{1,100}@[^\s@<>"']{1,100}$/;
+    // Сообщения принимаем только от кадров Apps Script
+    var RE_ORIGIN = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/;
+
+    function readStore() {
+      try { return JSON.parse(localStorage.getItem(STORE_KEY) || 'null') || {}; } catch (e) { return {}; }
+    }
+    function writeStore(s) {
+      try {
+        if (s && (s.t || s.c)) localStorage.setItem(STORE_KEY, JSON.stringify(s));
+        else localStorage.removeItem(STORE_KEY);
+      } catch (e) {}
+    }
+
+    // Собирает адрес приложения: app + разрешённые параметры из адресной строки + сохранённая сессия
+    function buildSrc(search, stored) {
+      var q = new URLSearchParams(search || '');
+      var out = new URLSearchParams();
+      out.set('app', APP);
+      ALLOWED.forEach(function (k) {
+        var v = q.get(k);
+        if (v !== null && v !== '') out.set(k, String(v).slice(0, 300));
+      });
+      stored = stored || {};
+      if (!out.has('etok') && stored.t && RE_TOKEN.test(stored.t)) out.set('etok', stored.t);
+      if (!out.has('eem') && stored.e && RE_EMAIL.test(stored.e)) out.set('eem', stored.e);
+      if (!out.has('ctok') && stored.c && RE_CTOK.test(stored.c)) out.set('ctok', stored.c);
+      return EXEC_URL + '?' + out.toString();
+    }
+
+    // Обрабатывает сообщение от приложения (WOW_AUTH_SYNC / WOW_AUTH_LOGOUT), возвращает новое состояние сессии или null
+    function handleMessage(origin, data, stored) {
+      if (!RE_ORIGIN.test(String(origin || ''))) return null;
+      if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) { return null; } }
+      if (!data || typeof data !== 'object') return null;
+      if (data.type === 'WOW_AUTH_LOGOUT') return {};
+      if (data.type !== 'WOW_AUTH_SYNC') return null;
+      var s = { t: stored.t || '', e: stored.e || '', c: stored.c || '' };
+      if (data.token && RE_TOKEN.test(data.token)) s.t = data.token;
+      if (data.email && RE_EMAIL.test(data.email)) s.e = data.email;
+      if (data.clientToken && RE_CTOK.test(data.clientToken)) s.c = data.clientToken;
+      return s;
+    }
+
+    if (typeof module !== 'undefined' && module.exports) {
+      module.exports = { buildSrc: buildSrc, handleMessage: handleMessage, _cfg: { EXEC_URL: EXEC_URL, APP: APP } };
+      return;
+    }
+
+    var frame = document.getElementById('app');
+    var src = buildSrc(location.search, readStore());
+    frame.src = src;
+    document.getElementById('direct').href = EXEC_URL + '?app=' + APP;
+
+    // Убираем токены из адресной строки, чтобы ссылку можно было безопасно копировать
+    try {
+      var cur = new URLSearchParams(location.search);
+      if (cur.has('etok') || cur.has('eem') || cur.has('ctok')) {
+        cur.delete('etok'); cur.delete('eem'); cur.delete('ctok');
+        var qs = cur.toString();
+        history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+      }
+    } catch (e) {}
+
+    window.addEventListener('message', function (ev) {
+      var next = handleMessage(ev.origin, ev.data, readStore());
+      if (next) writeStore(next);
+    });
+
+    // Если приложение не ответило за 25 секунд, показываем запасную ссылку под рамкой не трогая её
+    var loaded = false;
+    frame.addEventListener('load', function () { loaded = true; });
+    setTimeout(function () {
+      if (!loaded) { frame.style.height = '70%'; document.getElementById('fallback').style.display = 'block'; }
+    }, 25000);
+  })();
+  </script>
+</body>
+</html>
