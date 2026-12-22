@@ -98,7 +98,10 @@
     var frame = document.getElementById('app');
     var src = buildSrc(location.search, readStore());
     frame.src = src;
-    document.getElementById('direct').href = EXEC_URL + '?app=' + APP;
+    // Запасная ссылка сохраняет параметры страницы (кроме токенов сессии)
+    var directQ = new URLSearchParams(buildSrc(location.search, {}).split('?')[1]);
+    directQ.delete('etok'); directQ.delete('eem'); directQ.delete('ctok');
+    document.getElementById('direct').href = EXEC_URL + '?' + directQ.toString();
 
     // Убираем токены из адресной строки, чтобы ссылку можно было безопасно копировать
     try {
@@ -115,11 +118,11 @@
       if (next) writeStore(next);
     });
 
-    // Если приложение не ответило за 25 секунд, показываем запасную ссылку под рамкой не трогая её
+    // Если приложение не ответило за 25 секунд, показываем запасную ссылку под рамкой, не трогая её
     var loaded = false;
     frame.addEventListener('load', function () { loaded = true; });
     setTimeout(function () {
-      if (!loaded) { frame.style.height = '70%'; document.getElementById('fallback').style.display = 'block'; }
+      if (!loaded) { frame.style.height = '70%'; document.body.style.overflow = 'auto'; document.getElementById('fallback').style.display = 'block'; }
     }, 25000);
   })();
   </script>
